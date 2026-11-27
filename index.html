@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>RO Service Cuddalore</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -31,6 +31,10 @@
       box-sizing: border-box;
       font-family: 'Plus Jakarta Sans', sans-serif;
       scroll-behavior: smooth;
+    }
+
+    html, body {
+      touch-action: pan-x pan-y;
     }
 
     body {
@@ -261,6 +265,7 @@
       margin: 0 auto 14px;
       display: block;
       background: #e2e8f0;
+      cursor: pointer;
     }
 
     .owner-name {
@@ -376,6 +381,7 @@
       width: 100%;
       border-radius: 12px;
       display: block;
+      cursor: pointer;
     }
 
     /* Services Section */
@@ -748,35 +754,106 @@
       color: #94a3b8;
     }
 
-    /* Lightbox Modal for Photos */
+    /* Lightbox Modal for Photos with Dedicated Photo Zoom */
     .lightbox {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.88);
+      background: rgba(0, 0, 0, 0.92);
       z-index: 3000;
       display: none;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      overflow: hidden;
+      touch-action: none;
     }
 
     .lightbox.active {
       display: flex;
     }
 
+    .lightbox-stage {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 20px;
+    }
+
     .lightbox img {
       max-width: 100%;
-      max-height: 85vh;
+      max-height: 82vh;
       border-radius: 14px;
+      transform-origin: center center;
+      transition: transform 0.12s ease-out;
+      user-select: none;
+      -webkit-user-drag: none;
+      cursor: grab;
+    }
+
+    .lightbox img.dragging {
+      transition: none;
+      cursor: grabbing;
     }
 
     .lightbox-close {
       position: absolute;
-      top: 18px;
-      right: 22px;
+      top: 16px;
+      right: 20px;
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.15);
       color: var(--white);
-      font-size: 2rem;
+      font-size: 1.8rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       cursor: pointer;
+      z-index: 3002;
+    }
+
+    .lightbox-controls {
+      position: absolute;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 8px 16px;
+      border-radius: 50px;
+      z-index: 3002;
+      backdrop-filter: blur(8px);
+    }
+
+    .zoom-ctrl-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255, 255, 255, 0.14);
+      color: var(--white);
+      font-size: 1rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .zoom-ctrl-btn:active {
+      background: var(--primary);
+    }
+
+    .zoom-level-label {
+      color: var(--white);
+      font-size: 0.85rem;
+      font-weight: 700;
+      min-width: 46px;
+      text-align: center;
     }
   </style>
 </head>
@@ -829,14 +906,14 @@
     <!-- Owner Card -->
     <div class="owner-card">
       <!-- Google Drive Direct Image Link: https://drive.google.com/uc?export=view&id=YOUR_FILE_ID -->
-      <img src="https://drive.google.com/file/d/1QQiSWEL82JxhWmwJKB3ANfFC0Tn8idbO/view?usp=drivesdk" alt="M. Mathavan" class="owner-img" id="ownerPhoto"onclick="openLightbox(this.src)">>
+      <img src="https://drive.google.com/file/d/1QQiSWEL82JxhWmwJKB3ANfFC0Tn8idbO/view?usp=drivesdk" alt="M. Mathavan" class="owner-img" id="ownerPhoto" onclick="openLightbox(this.src)">
       <h2 class="owner-name">M. Mathavan</h2>
       <p class="owner-role">Owner &amp; RO Specialist</p>
       <span class="status-badge">Open for Service</span>
       <div class="scroll-hint">SCROLL ↓</div>
     </div>
   </section>
-  
+
 
 
 
@@ -1080,12 +1157,53 @@
   </footer>
 
   <!-- Lightbox Modal -->
-  <div class="lightbox" id="lightbox" onclick="closeLightbox()">
-    <span class="lightbox-close">&times;</span>
-    <img id="lightboxImg" src="" alt="Preview">
+  <div class="lightbox" id="lightbox" onclick="closeLightboxOnBg(event)">
+    <span class="lightbox-close" onclick="closeLightbox()">&times;</span>
+    <div class="lightbox-stage" id="lightboxStage">
+      <img id="lightboxImg" src="" alt="Preview">
+    </div>
+    <div class="lightbox-controls" onclick="event.stopPropagation()">
+      <button type="button" class="zoom-ctrl-btn" onclick="stepZoom(-0.5)" aria-label="Zoom Out">
+        <i class="fa-solid fa-minus"></i>
+      </button>
+      <span class="zoom-level-label" id="zoomLabel">100%</span>
+      <button type="button" class="zoom-ctrl-btn" onclick="stepZoom(0.5)" aria-label="Zoom In">
+        <i class="fa-solid fa-plus"></i>
+      </button>
+      <button type="button" class="zoom-ctrl-btn" onclick="resetZoom()" aria-label="Reset Zoom">
+        <i class="fa-solid fa-rotate-left"></i>
+      </button>
+    </div>
   </div>
 
   <script>
+    // Prevent Website Page Pinch-Zoom & Ctrl+Wheel Zoom (Only Photo Zoom Allowed)
+    document.addEventListener('gesturestart', function (e) {
+      e.preventDefault();
+    }, { passive: false });
+
+    document.addEventListener('gesturechange', function (e) {
+      e.preventDefault();
+    }, { passive: false });
+
+    document.addEventListener('touchmove', function (e) {
+      if (e.touches.length > 1) {
+        e.preventDefault();
+      }
+    }, { passive: false });
+
+    document.addEventListener('wheel', function (e) {
+      if (e.ctrlKey) {
+        e.preventDefault();
+      }
+    }, { passive: false });
+
+    document.addEventListener('keydown', function (e) {
+      if ((e.ctrlKey || e.metaKey) && (e.key === '+' || e.key === '-' || e.key === '=' || e.key === '0')) {
+        e.preventDefault();
+      }
+    });
+
     // Hamburger Menu Toggle
     function toggleMenu() {
       document.getElementById('menuOverlay').classList.toggle('active');
@@ -1147,15 +1265,164 @@
     }
     fixDriveLinks();
 
-    // Lightbox Photo Preview
+    // Lightbox Photo Preview with Independent Photo Zoom-In, Zoom-Out & Pan
+    const lightboxEl = document.getElementById('lightbox');
+    const lightboxStage = document.getElementById('lightboxStage');
+    const lightboxImg = document.getElementById('lightboxImg');
+    const zoomLabel = document.getElementById('zoomLabel');
+
+    let photoScale = 1;
+    let panX = 0;
+    let panY = 0;
+    let isPanning = false;
+    let startPanX = 0;
+    let startPanY = 0;
+    let initialPinchDistance = 0;
+    let initialPinchScale = 1;
+    let lastTapTime = 0;
+
+    function updatePhotoTransform() {
+      if (photoScale <= 1) {
+        photoScale = 1;
+        panX = 0;
+        panY = 0;
+      }
+      lightboxImg.style.transform = `translate(${panX}px, ${panY}px) scale(${photoScale})`;
+      zoomLabel.textContent = `${Math.round(photoScale * 100)}%`;
+    }
+
+    function resetZoom() {
+      photoScale = 1;
+      panX = 0;
+      panY = 0;
+      updatePhotoTransform();
+    }
+
+    function stepZoom(delta) {
+      photoScale = Math.min(4, Math.max(1, photoScale + delta));
+      updatePhotoTransform();
+    }
+
     function openLightbox(src) {
-      document.getElementById('lightboxImg').src = src;
-      document.getElementById('lightbox').classList.add('active');
+      resetZoom();
+      lightboxImg.src = src;
+      lightboxEl.classList.add('active');
     }
 
     function closeLightbox() {
-      document.getElementById('lightbox').classList.remove('active');
+      lightboxEl.classList.remove('active');
+      resetZoom();
     }
+
+    function closeLightboxOnBg(e) {
+      if (e.target === lightboxEl || e.target === lightboxStage) {
+        closeLightbox();
+      }
+    }
+
+    // Double-click / Double-tap on photo to toggle Zoom-In / Zoom-Out
+    lightboxImg.addEventListener('dblclick', function (e) {
+      e.stopPropagation();
+      if (photoScale > 1) {
+        resetZoom();
+      } else {
+        photoScale = 2.5;
+        updatePhotoTransform();
+      }
+    });
+
+    // Mouse Wheel Zoom on Photo Only
+    lightboxStage.addEventListener('wheel', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      const delta = e.deltaY < 0 ? 0.25 : -0.25;
+      photoScale = Math.min(4, Math.max(1, photoScale + delta));
+      updatePhotoTransform();
+    }, { passive: false });
+
+    // Mouse Drag Pan when Photo is Zoomed In
+    lightboxImg.addEventListener('mousedown', function (e) {
+      if (photoScale <= 1) return;
+      e.preventDefault();
+      isPanning = true;
+      startPanX = e.clientX - panX;
+      startPanY = e.clientY - panY;
+      lightboxImg.classList.add('dragging');
+    });
+
+    window.addEventListener('mousemove', function (e) {
+      if (!isPanning) return;
+      panX = e.clientX - startPanX;
+      panY = e.clientY - startPanY;
+      updatePhotoTransform();
+    });
+
+    window.addEventListener('mouseup', function () {
+      isPanning = false;
+      lightboxImg.classList.remove('dragging');
+    });
+
+    // Mobile Pinch-to-Zoom, Single-Finger Pan & Double-Tap on Photo Only
+    function getTouchDistance(touches) {
+      const dx = touches[0].clientX - touches[1].clientX;
+      const dy = touches[0].clientY - touches[1].clientY;
+      return Math.hypot(dx, dy);
+    }
+
+    lightboxImg.addEventListener('touchstart', function (e) {
+      e.stopPropagation();
+      if (e.touches.length === 2) {
+        isPanning = false;
+        initialPinchDistance = getTouchDistance(e.touches);
+        initialPinchScale = photoScale;
+        lightboxImg.classList.add('dragging');
+      } else if (e.touches.length === 1) {
+        const now = Date.now();
+        if (now - lastTapTime < 280) {
+          if (photoScale > 1) {
+            resetZoom();
+          } else {
+            photoScale = 2.5;
+            updatePhotoTransform();
+          }
+          lastTapTime = 0;
+          return;
+        }
+        lastTapTime = now;
+
+        if (photoScale > 1) {
+          isPanning = true;
+          startPanX = e.touches[0].clientX - panX;
+          startPanY = e.touches[0].clientY - panY;
+          lightboxImg.classList.add('dragging');
+        }
+      }
+    }, { passive: false });
+
+    lightboxImg.addEventListener('touchmove', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.touches.length === 2 && initialPinchDistance > 0) {
+        const currentDist = getTouchDistance(e.touches);
+        const ratio = currentDist / initialPinchDistance;
+        photoScale = Math.min(4, Math.max(1, initialPinchScale * ratio));
+        updatePhotoTransform();
+      } else if (e.touches.length === 1 && isPanning && photoScale > 1) {
+        panX = e.touches[0].clientX - startPanX;
+        panY = e.touches[0].clientY - startPanY;
+        updatePhotoTransform();
+      }
+    }, { passive: false });
+
+    lightboxImg.addEventListener('touchend', function (e) {
+      if (e.touches.length < 2) {
+        initialPinchDistance = 0;
+      }
+      if (e.touches.length === 0) {
+        isPanning = false;
+        lightboxImg.classList.remove('dragging');
+      }
+    });
 
     // Interactive Star Rating
     const stars = document.querySelectorAll('#starContainer i');
