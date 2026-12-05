@@ -8,6 +8,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
   <style>
     :root {
       --primary: #0284c7;
@@ -31,6 +36,19 @@
       box-sizing: border-box;
       font-family: 'Plus Jakarta Sans', sans-serif;
       scroll-behavior: smooth;
+      -webkit-user-select: none;
+      -moz-user-select: none;
+      -ms-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    input, textarea {
+      -webkit-user-select: auto;
+      -moz-user-select: auto;
+      -ms-user-select: auto;
+      user-select: auto;
+      -webkit-touch-callout: default;
     }
 
     html, body {
@@ -893,7 +911,7 @@
       <span id="typedText"></span><span class="cursor">&nbsp;</span>
     </div>
     <p class="hero-desc">
-      All Branded Sales &amp; Service – Cuddalore. Expert installation, repair, and regular maintenance for RO, UV, and UF water purifiers. Your trusted local partner for pure drinking water.
+      All Branded Sales &amp; Service – Cuddalore. Expert installation, repair, and regular maintenance for RO water purifiers. Your trusted local partner for pure drinking water.
     </p>
     <a href="#contact" class="btn-primary">Book Service</a>
 
@@ -922,7 +940,7 @@
     <span class="pill-tag">ABOUT BUSINESS</span>
     <h2 class="section-title">Delivering <span>Pure Water</span> to Cuddalore Homes</h2>
     <p class="about-text">
-      Meadi Aqua Tech is a trusted local water purifier sales &amp; service provider in Cuddalore. We specialize in complete solutions for all types of domestic RO, UV, and UF water purification systems.
+      Meadi Aqua Tech is a trusted local water purifier sales &amp; service provider in Cuddalore. We specialize in complete solutions for all types of domestic RO water purification systems.
     </p>
     <p class="about-text">
       With a focus on genuine food-grade spare parts, transparent pricing, and prompt doorstep service, we ensure your family always gets safe, clean, and healthy drinking water.
@@ -986,7 +1004,7 @@
       <div class="service-card">
         <div class="service-header">
           <div class="service-icon icon-teal"><i class="fa-solid fa-droplet"></i></div>
-          <h3 class="service-title">RO / UV / UF Service</h3>
+          <h3 class="service-title">RO Service</h3>
         </div>
         <p class="service-desc">
           Specialized servicing and Annual Maintenance Contracts (AMC) with accurate TDS testing and complete system health checks.
@@ -997,7 +1015,7 @@
 
   <!-- Products Section -->
   <section class="dark-gallery-section" id="products">
-    <h2 class="center-heading">Our <span>Products</span></h2>
+    <h2 class="center-heading">Expert Choice   <span>Products</span></h2>
     <div class="gallery-list">
       <!-- Paste your Google Drive direct links inside src="" below -->
       <div class="product-frame" onclick="openLightbox(this.querySelector('img').src)">
@@ -1027,7 +1045,7 @@
       </div>
 
       <div class="work-frame" onclick="openLightbox(this.querySelector('img').src)">
-        <img src="https://drive.google.com/file/d/17k098khuiDGEMW7mW6-SI-HpYoXCdaOB/view?usp=drivesdk" alt="Installation Work 2">
+        <img src="https://drive.google.com/file/d/1XBFmFyJFPgiivkHthyaxwClZojl5FRxE/view?usp=drivesdk" alt="Installation Work 2">
       </div>
 
       <div class="work-frame" onclick="openLightbox(this.querySelector('img').src)">
@@ -1177,6 +1195,87 @@
   </div>
 
   <script>
+    // Firebase Configuration & Monitor Section
+    const firebaseConfig = {
+      apiKey: "AIzaSyAqyyGJt_t0ztknMudFVLmo6relkEa284g",
+      authDomain: "meadi-aqua-tech.firebaseapp.com",
+      databaseURL: "https://meadi-aqua-tech-default-rtdb.firebaseio.com",
+      projectId: "meadi-aqua-tech",
+      storageBucket: "meadi-aqua-tech.firebasestorage.app",
+      messagingSenderId: "531151217708",
+      appId: "1:531151217708:web:b30b6e1a0bf7fa60f29d89"
+    };
+
+    if (!firebase.apps.length) {
+      firebase.initializeApp(firebaseConfig);
+    }
+    const db = firebase.database();
+
+    // --- 1. MONITOR SECTION ---
+    const userLocal = localStorage.getItem("aquaUser") || "Guest";
+    const currentPage = window.location.pathname.split("/").pop() || "ro_specialist.html";
+    const startTime = Date.now();
+
+    try {
+      const visitRef = db.ref('analytics/visits');
+      visitRef.push({
+        username: userLocal,
+        page: currentPage,
+        time: firebase.database.ServerValue.TIMESTAMP,
+        device: navigator.userAgent
+      });
+    } catch(e) {}
+
+    window.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === 'hidden') {
+        const duration = (Date.now() - startTime) / 1000;
+        const exitRef = db.ref('analytics/exits');
+        exitRef.push({
+          username: userLocal,
+          page: currentPage,
+          duration: duration + "s",
+          time: firebase.database.ServerValue.TIMESTAMP
+        });
+      }
+    });
+
+    // Prevent Text Copy & Long-Press Selection Outside Input/Textarea
+    function isEditableElement(target) {
+      return target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.closest('input') || target.closest('textarea'));
+    }
+
+    function isInteractiveElement(target) {
+      return target && (
+        isEditableElement(target) ||
+        target.tagName === 'BUTTON' ||
+        target.tagName === 'A' ||
+        target.tagName === 'SELECT' ||
+        target.closest('button') ||
+        target.closest('a') ||
+        target.closest('select')
+      );
+    }
+
+    document.addEventListener('copy', function (e) {
+      if (isEditableElement(e.target)) return true;
+      e.preventDefault();
+    });
+
+    document.addEventListener('cut', function (e) {
+      if (isEditableElement(e.target)) return true;
+      e.preventDefault();
+    });
+
+    document.addEventListener('selectstart', function (e) {
+      if (isEditableElement(e.target)) return true;
+      e.preventDefault();
+    });
+
+    document.addEventListener('contextmenu', function (e) {
+      if (isInteractiveElement(e.target)) return true;
+      e.preventDefault();
+    });
+
     // Prevent Website Page Pinch-Zoom & Ctrl+Wheel Zoom (Only Photo Zoom Allowed)
     document.addEventListener('gesturestart', function (e) {
       e.preventDefault();
